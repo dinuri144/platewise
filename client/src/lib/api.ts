@@ -89,3 +89,12 @@ export function clearToken() {
 export function getToken() {
     return localStorage.getItem("token");
 }
+
+export async function apiDelete<T>(path: string): Promise<T> {
+    const res = await fetch(`${API_BASE}${path}`, {
+        method: "DELETE",
+        headers: { ...authHeader() },
+    });
+
+    return parseJson(res);
+}

@@ -1,3 +1,4 @@
+
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
@@ -16,6 +17,22 @@ const router = Router();
 
 const activityEnum = z.enum(["sedentary", "light", "moderate", "active"]);
 const goalEnum = z.enum(["gain", "lose", "maintain"]);
+
+// Dietary preferences accepted by PlateWise
+const dietaryPreferenceEnum = z.enum([
+    "vegetarian",
+    "vegan",
+    "gluten-free",
+    "dairy-free",
+    "pescatarian",
+]);
+
+// Allergy names are flexible because users may have different allergies.
+const allergySchema = z
+    .string()
+    .trim()
+    .min(1)
+    .max(50);
 
 const previewSchema = z.object({
     heightCm: z.number().positive(),
@@ -36,6 +53,13 @@ const upsertSchema = z.object({
     calorieTarget: z.number().int().min(800).max(8000).optional().nullable(),
     proteinTarget: z.number().int().min(20).max(400).optional().nullable(),
     weeklyBudget: z.number().int().min(0).optional().nullable(),
+
+    // New fields
+    allergies: z.array(allergySchema).max(30).optional(),
+    dietaryPreferences: z
+        .array(dietaryPreferenceEnum)
+        .max(10)
+        .optional(),
 });
 
 router.use(requireAuth);
@@ -45,10 +69,16 @@ function withComputed(profile: {
     currentWeight: number | null;
 } | null) {
     if (!profile?.heightCm || !profile?.currentWeight) {
-        return { bmi: null as number | null, bmiCategory: null, bmiCategoryLabel: null };
+        return {
+            bmi: null as number | null,
+            bmiCategory: null,
+            bmiCategoryLabel: null,
+        };
     }
+
     const bmi = calculateBmi(profile.currentWeight, profile.heightCm);
     const category = bmiCategory(bmi);
+
     return {
         bmi,
         bmiCategory: category,
@@ -62,7 +92,9 @@ router.get("/", async (req: AuthRequest, res) => {
         const profile = await prisma.profile.findUnique({
             where: { userId: req.user!.userId },
         });
+
         const computed = withComputed(profile);
+
         return res.json({
             profile,
             onboardingComplete: isOnboardingComplete(profile),
@@ -74,12 +106,16 @@ router.get("/", async (req: AuthRequest, res) => {
     }
 });
 
-// PUT /api/profile — upsert; does not overwrite omitted fields with defaults
+// PUT /api/profile
 router.put("/", async (req: AuthRequest, res) => {
     try {
         const parsed = upsertSchema.safeParse(req.body);
+
         if (!parsed.success) {
-            return res.status(400).json({ error: "Invalid profile fields" });
+            return res.status(400).json({
+                error: "Invalid profile fields",
+                details: parsed.error.flatten(),
+            });
         }
 
         const data = parsed.data;
@@ -87,11 +123,15 @@ router.put("/", async (req: AuthRequest, res) => {
 
         const profile = await prisma.profile.upsert({
             where: { userId },
-            create: { userId, ...data },
+            create: {
+                userId,
+                ...data,
+            },
             update: data,
         });
 
         const computed = withComputed(profile);
+
         return res.json({
             profile,
             onboardingComplete: isOnboardingComplete(profile),
@@ -103,12 +143,15 @@ router.put("/", async (req: AuthRequest, res) => {
     }
 });
 
-// POST /api/profile/preview — estimates for onboarding UI before save
+// POST /api/profile/preview
 router.post("/preview", async (req: AuthRequest, res) => {
     try {
         const parsed = previewSchema.safeParse(req.body);
+
         if (!parsed.success) {
-            return res.status(400).json({ error: "Invalid preview fields" });
+            return res.status(400).json({
+                error: "Invalid preview fields",
+            });
         }
 
         const preview = buildNutritionPreview({
@@ -120,7 +163,9 @@ router.post("/preview", async (req: AuthRequest, res) => {
         return res.json(preview);
     } catch (err) {
         console.error(err);
-        return res.status(500).json({ error: "Failed to preview estimates" });
+        return res.status(500).json({
+            error: "Failed to preview estimates",
+        });
     }
 });
 

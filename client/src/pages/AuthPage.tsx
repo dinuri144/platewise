@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth, postAuthPath } from "../context/AuthContext";
 import { apiPost, type MeResponse } from "../lib/api";
-import plateLogin from '../assets/plate login.png';
+import plateLogin from "../assets/plate login.png";
 import {
     Mail,
     Lock,
@@ -34,7 +34,10 @@ export default function AuthPage() {
         const endpoint = isLogin ? "/api/auth/login" : "/api/auth/register";
 
         try {
-            const data = await apiPost<MeResponse & { token: string }>(endpoint, { email, password });
+            const data = await apiPost<MeResponse & { token: string }>(endpoint, {
+                email,
+                password,
+            });
             const me = await applyAuthPayload(data);
             navigate(postAuthPath(me?.onboardingComplete ?? false), { replace: true });
         } catch (err: unknown) {
@@ -45,26 +48,23 @@ export default function AuthPage() {
     };
 
     return (
-        <div className="min-h-screen bg-[#f6faf6]">
-            {/* Soft background accents */}
-            <div className="pointer-events-none fixed inset-0 overflow-hidden">
+        <div className="fixed inset-0 z-50 min-h-screen w-screen overflow-y-auto bg-[#f6faf6]">
+            {/* Soft accents — full screen */}
+            <div className="pointer-events-none absolute inset-0 overflow-hidden">
                 <div className="absolute -right-10 top-16 h-56 w-56 rounded-full bg-emerald-100/70 blur-3xl" />
                 <div className="absolute bottom-20 left-10 h-40 w-40 rounded-full bg-lime-100/60 blur-3xl" />
             </div>
 
-            <div className="relative mx-auto flex min-h-screen max-w-6xl items-center px-6 py-10 lg:px-10">
+            <div className="relative mx-auto flex min-h-screen w-full max-w-6xl items-center px-6 py-10 lg:px-10">
                 <div className="grid w-full grid-cols-1 items-center gap-12 lg:grid-cols-2">
-
-                    {/* ========== LEFT PANEL (Spacing වැඩි කරන ලදී) ========== */}
-                    <div className="order-2 text-left lg:order-1 space-y-6">
-
-                        {/* Logo */}
+                    {/* LEFT PANEL */}
+                    <div className="order-2 space-y-6 text-left lg:order-1">
                         <div className="flex items-center gap-3">
                             <div className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-600 text-white shadow-md shadow-emerald-600/20">
                                 <Leaf className="h-5 w-5" strokeWidth={2.4} />
                             </div>
                             <div>
-                                <div className="text-6xl font-bold tracking-tight leading-none">
+                                <div className="text-3xl font-bold leading-none tracking-tight sm:text-4xl">
                                     <span className="text-slate-900">Plate</span>
                                     <span className="text-emerald-600">Wise</span>
                                 </div>
@@ -74,20 +74,17 @@ export default function AuthPage() {
                             </div>
                         </div>
 
-                        {/* Headline */}
-                        <h2 className="text-5xl font-extrabold leading-[1.1] tracking-tight lg:text-6xl pt-2">
+                        <h2 className="pt-2 text-5xl font-extrabold leading-[1.1] tracking-tight lg:text-6xl">
                             <span className="text-slate-900">Smart Meals.</span>
                             <br />
                             <span className="text-emerald-600">Real Progress.</span>
                         </h2>
 
-                        {/* Description */}
-                        <p className="max-w-md text-[15px] leading-relaxed text-slate-600 lg:text-base py-1">
-                            PlateWise helps you plan nutritious meals, track your goals,
-                            manage your pantry, reduce food waste and stay within your budget.
+                        <p className="max-w-md py-1 text-[15px] leading-relaxed text-slate-600 lg:text-base">
+                            PlateWise helps you plan nutritious meals, track your goals, manage
+                            your pantry, reduce food waste and stay within your budget.
                         </p>
 
-                        {/* Features */}
                         <div className="flex flex-wrap gap-x-6 gap-y-4 py-1">
                             <Feature icon={<Heart className="h-4 w-4" />} label="Personalized Meal Plans" />
                             <Feature icon={<Activity className="h-4 w-4" />} label="Track Your Nutrition" />
@@ -95,17 +92,16 @@ export default function AuthPage() {
                             <Feature icon={<Wallet className="h-4 w-4" />} label="Stay Within Budget" />
                         </div>
 
-                        {/* Image - කිසිම තැනක් කැපී යාම වැළැක්වීමට සහ සම්පූර්ණයෙන් පෙන්වීමට object-contain කරන ලදී */}
-                        <div className="max-w-md overflow-hidden rounded-3xl bg-emerald-50/50 p-2 shadow-md shadow-slate-200/80 ring-1 ring-emerald-100 mt-2">
+                        <div className="mt-2 max-w-md overflow-hidden rounded-3xl bg-emerald-50/50 p-2 shadow-md shadow-slate-200/80 ring-1 ring-emerald-100">
                             <img
                                 src={plateLogin}
                                 alt="Healthy meal"
-                                className="h-48 w-full object-contain sm:h-56 rounded-2xl"
+                                className="h-48 w-full rounded-2xl object-contain sm:h-56"
                             />
                         </div>
                     </div>
 
-                    {/* ========== RIGHT PANEL (Login Card) ========== */}
+                    {/* RIGHT PANEL */}
                     <div className="order-1 lg:order-2">
                         <div className="mx-auto w-full max-w-[420px] rounded-3xl border border-slate-100 bg-white p-8 shadow-xl shadow-slate-200/50 sm:p-10">
                             <div className="mb-7 text-center sm:text-left">
@@ -202,7 +198,6 @@ export default function AuthPage() {
                             </p>
                         </div>
                     </div>
-
                 </div>
             </div>
         </div>

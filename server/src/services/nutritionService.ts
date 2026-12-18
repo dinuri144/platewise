@@ -46,13 +46,44 @@ export function suggestGoalType(bmi: number): GoalType {
 }
 
 /** Editable default: ±4 kg around current weight, or unchanged for maintain. */
-export function suggestTargetWeight(currentWeight: number, goalType: GoalType): number {
-    const delta = 4;
-    if (goalType === "gain") return round1(currentWeight + delta);
-    if (goalType === "lose") return round1(Math.max(currentWeight - delta, 30));
+export function suggestTargetWeight(
+    currentWeight: number,
+    heightCm: number,
+    goalType: GoalType
+): number {
+    const heightM = heightCm / 100;
+
+    const healthyMin = 18.5 * heightM * heightM;
+    const healthyMax = 24.9 * heightM * heightM;
+
+    if (goalType === "gain") {
+        if (currentWeight < healthyMin) {
+            return round1(Math.max(
+                currentWeight + 4,
+                healthyMin + 1
+            ));
+        }
+
+        return round1(currentWeight + 4);
+    }
+
+    if (goalType === "lose") {
+        if (currentWeight > healthyMax) {
+            return round1(
+                Math.max(
+                    Math.min(currentWeight - 4, healthyMax),
+                    30
+                )
+            );
+        }
+
+        return round1(
+            Math.max(currentWeight - 4, 30)
+        );
+    }
+
     return round1(currentWeight);
 }
-
 /**
  * Mifflin-St Jeor without sex: average of male (+5) and female (−161) offsets.
  * TDEE from activity; simple surplus/deficit by goal. Tracking estimates only.
@@ -79,7 +110,7 @@ export function buildNutritionPreview(input: NutritionPreviewInput) {
     const bmi = calculateBmi(input.currentWeight, input.heightCm);
     const suggestedGoal = suggestGoalType(bmi);
     const goalType = input.goalType ?? suggestedGoal;
-    const suggestedTargetWeight = suggestTargetWeight(input.currentWeight, goalType);
+    const suggestedTargetWeight = suggestTargetWeight(input.currentWeight, input.heightCm, goalType);
     const targetWeight = input.targetWeight ?? suggestedTargetWeight;
     const suggestedCalories = estimateCalorieTarget(
         input.currentWeight,

@@ -6,7 +6,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import pkg from "pg";
 const { Pool } = pkg;
 
-// හරියටම env එක load වුණාද කියලා බලන්න පරීක්ෂාවක් (Console එකේ බලාගන්න පුළුවන්)
+
 console.log("DB URL Check:", process.env.DATABASE_URL ? "Loaded successfully" : "NOT LOADED");
 
 const pool = new Pool({
@@ -26,4 +26,12 @@ export const prisma =
 
 if (process.env.NODE_ENV !== "production") {
     globalForPrisma.prisma = prisma;
+}
+
+export async function disconnectPrisma(): Promise<void> {
+    try {
+        await prisma.$disconnect();
+    } finally {
+        await pool.end();
+    }
 }
