@@ -34,3 +34,29 @@ cd server && npm run dev
 # client (proxies /api → http://localhost:5000)
 cd client && npm run dev
 ```
+
+## Run with Docker Compose
+
+The Compose stack is for local development only. It uses its own PostgreSQL
+container and volume; the API is configured to connect to that Compose database,
+not an external or production database. On startup, the API applies the checked-in
+Prisma migrations to this local database.
+
+Create a root `.env` file (ignored by Git) with local-only values:
+
+```dotenv
+POSTGRES_PASSWORD=choose-a-local-password
+JWT_SECRET=choose-a-long-local-secret
+```
+
+Then start the stack:
+
+```bash
+docker compose up --build
+```
+
+Open the frontend at `http://localhost:8080`; API documentation is at
+`http://localhost:8080/api/docs`. The API is also exposed at
+`http://localhost:5000`. PostgreSQL is bound to loopback on port `5433` by
+default. Set `GEMINI_API_KEY` in the local `.env` only if you want to use AI
+insights.

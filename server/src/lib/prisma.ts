@@ -6,9 +6,6 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import pkg from "pg";
 const { Pool } = pkg;
 
-
-console.log("DB URL Check:", process.env.DATABASE_URL ? "Loaded successfully" : "NOT LOADED");
-
 const pool = new Pool({
     connectionString: process.env.DATABASE_URL,
 });

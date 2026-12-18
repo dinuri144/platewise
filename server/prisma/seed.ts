@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { logger } from "../src/lib/logger.js";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
 
@@ -143,12 +144,21 @@ async function main() {
         });
     }
 
-    console.log(`Seeded ${foods.length} foods.`);
+    logger.info(
+        { event: "seed.foods.completed", count: foods.length },
+        "Food seeding completed"
+    );
 }
 
 main()
     .catch((error) => {
-        console.error(error);
+        logger.error(
+            {
+                event: "seed.foods.failed",
+                errorType: error instanceof Error ? error.name : typeof error,
+            },
+            "Food seeding failed"
+        );
         process.exit(1);
     })
     .finally(async () => {

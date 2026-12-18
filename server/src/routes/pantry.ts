@@ -5,6 +5,10 @@ import {
     requireAuth,
     AuthRequest,
 } from "../middleware/auth.js";
+import {
+    forwardApiError,
+    raiseApiError,
+} from "../middleware/errorHandler.js";
 
 const router = Router();
 
@@ -80,7 +84,7 @@ function parseExpiryDate(
 
 // GET - Dashboard pantry summary
 
-router.get("/summary", async (req: AuthRequest, res) => {
+router.get("/summary", async (req: AuthRequest, res, next) => {
     try {
         const userId = req.user!.userId;
 
@@ -135,17 +139,13 @@ router.get("/summary", async (req: AuthRequest, res) => {
             expiredItems,
         });
     } catch (error) {
-        console.error("Pantry summary error:", error);
-
-        return res.status(500).json({
-            error: "Failed to fetch pantry summary.",
-        });
+        return forwardApiError(next, error, "Failed to fetch pantry summary.");
     }
 });
 
 // GET - Get all pantry items belonging to logged-in user
 
-router.get("/", async (req: AuthRequest, res) => {
+router.get("/", async (req: AuthRequest, res, next) => {
     try {
         const userId = req.user!.userId;
 
@@ -170,17 +170,13 @@ router.get("/", async (req: AuthRequest, res) => {
 
         return res.json(items);
     } catch (error) {
-        console.error("Get pantry items error:", error);
-
-        return res.status(500).json({
-            error: "Failed to fetch pantry items.",
-        });
+        return forwardApiError(next, error, "Failed to fetch pantry items.");
     }
 });
 
 // POST - Add a pantry item
 
-router.post("/", async (req: AuthRequest, res) => {
+router.post("/", async (req: AuthRequest, res, next) => {
     try {
         const userId = req.user!.userId;
 
@@ -226,9 +222,7 @@ router.post("/", async (req: AuthRequest, res) => {
             });
 
             if (!food) {
-                return res.status(404).json({
-                    error: "Food not found.",
-                });
+                return raiseApiError(next, 404, "Food not found.", "NOT_FOUND");
             }
         }
 
@@ -258,24 +252,17 @@ router.post("/", async (req: AuthRequest, res) => {
 
         return res.status(201).json(item);
     } catch (error) {
-        console.error("Add pantry item error:", error);
-
         if (error instanceof z.ZodError) {
-            return res.status(400).json({
-                error: "Invalid pantry item details.",
-                details: error.issues,
-            });
+            return next(error);
         }
 
-        return res.status(500).json({
-            error: "Failed to add pantry item.",
-        });
+        return forwardApiError(next, error, "Failed to add pantry item.");
     }
 });
 
 // PUT - Update a pantry item
 
-router.put("/:id", async (req: AuthRequest, res) => {
+router.put("/:id", async (req: AuthRequest, res, next) => {
     try {
         const userId = req.user!.userId;
         const { id } = req.params;
@@ -310,9 +297,7 @@ router.put("/:id", async (req: AuthRequest, res) => {
         });
 
         if (!existingItem) {
-            return res.status(404).json({
-                error: "Pantry item not found.",
-            });
+            return raiseApiError(next, 404, "Pantry item not found.", "NOT_FOUND");
         }
 
         const updateData: Record<string, unknown> = {};
@@ -353,24 +338,17 @@ router.put("/:id", async (req: AuthRequest, res) => {
 
         return res.json(item);
     } catch (error) {
-        console.error("Update pantry item error:", error);
-
         if (error instanceof z.ZodError) {
-            return res.status(400).json({
-                error: "Invalid pantry item details.",
-                details: error.issues,
-            });
+            return next(error);
         }
 
-        return res.status(500).json({
-            error: "Failed to update pantry item.",
-        });
+        return forwardApiError(next, error, "Failed to update pantry item.");
     }
 });
 
 // DELETE - Delete a pantry item
 
-router.delete("/:id", async (req: AuthRequest, res) => {
+router.delete("/:id", async (req: AuthRequest, res, next) => {
     try {
         const userId = req.user!.userId;
         const { id } = req.params;
@@ -385,9 +363,7 @@ router.delete("/:id", async (req: AuthRequest, res) => {
         });
 
         if (!existingItem) {
-            return res.status(404).json({
-                error: "Pantry item not found.",
-            });
+            return raiseApiError(next, 404, "Pantry item not found.", "NOT_FOUND");
         }
 
         await (prisma as any).pantryItem.delete({
@@ -400,11 +376,7 @@ router.delete("/:id", async (req: AuthRequest, res) => {
             message: "Pantry item deleted successfully.",
         });
     } catch (error) {
-        console.error("Delete pantry item error:", error);
-
-        return res.status(500).json({
-            error: "Failed to delete pantry item.",
-        });
+        return forwardApiError(next, error, "Failed to delete pantry item.");
     }
 });
 

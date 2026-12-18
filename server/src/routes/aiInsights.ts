@@ -3,12 +3,16 @@ import { Router } from "express";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth, AuthRequest } from "../middleware/auth.js";
 import { generateNutritionInsights } from "../services/geminiService.js";
+import {
+    forwardApiError,
+    raiseApiError,
+} from "../middleware/errorHandler.js";
 
 const router = Router();
 
 router.use(requireAuth);
 
-router.post("/weekly", async (req: AuthRequest, res) => {
+router.post("/weekly", async (req: AuthRequest, res, next) => {
     try {
         const userId = req.user!.userId;
 
@@ -56,9 +60,7 @@ router.post("/weekly", async (req: AuthRequest, res) => {
         ]);
 
         if (!profile) {
-            return res.status(404).json({
-                error: "User profile not found",
-            });
+            return raiseApiError(next, 404, "User profile not found", "NOT_FOUND");
         }
 
         // Create seven daily entries, including days without food logs.
@@ -151,11 +153,11 @@ router.post("/weekly", async (req: AuthRequest, res) => {
             insights: aiResult,
         });
     } catch (error) {
-        console.error("AI weekly insights error:", error);
-
-        return res.status(500).json({
-            error: "Unable to generate AI nutrition insights. Please try again.",
-        });
+        return forwardApiError(
+            next,
+            error,
+            "Unable to generate AI nutrition insights. Please try again."
+        );
     }
 });
 

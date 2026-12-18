@@ -2,6 +2,8 @@
 import dotenv from "dotenv";
 dotenv.config();
 
+import { logger } from "../lib/logger.js";
+
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import pkg from "pg";
@@ -260,7 +262,10 @@ async function main() {
                 },
             });
 
-            console.log(`Updated recipe: ${recipe.name}`);
+            logger.info(
+                { event: "seed.recipe.updated", recipeName: recipe.name },
+                "Recipe updated"
+            );
         } else {
             await recipeClient.create({
                 data: {
@@ -271,16 +276,28 @@ async function main() {
                 },
             });
 
-            console.log(`Added recipe: ${recipe.name}`);
+            logger.info(
+                { event: "seed.recipe.added", recipeName: recipe.name },
+                "Recipe added"
+            );
         }
     }
 
-    console.log("Sri Lankan recipe seeding completed!");
+    logger.info(
+        { event: "seed.recipes.completed" },
+        "Recipe seeding completed"
+    );
 }
 
 main()
     .catch((error) => {
-        console.error("Recipe seeding failed:", error);
+        logger.error(
+            {
+                event: "seed.recipes.failed",
+                errorType: error instanceof Error ? error.name : typeof error,
+            },
+            "Recipe seeding failed"
+        );
         process.exitCode = 1;
     })
     .finally(async () => {

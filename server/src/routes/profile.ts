@@ -5,6 +5,10 @@ import { prisma } from "../lib/prisma.js";
 import { requireAuth, AuthRequest } from "../middleware/auth.js";
 import { isOnboardingComplete } from "../lib/onboarding.js";
 import {
+    forwardApiError,
+    raiseApiError,
+} from "../middleware/errorHandler.js";
+import {
     buildNutritionPreview,
     calculateBmi,
     bmiCategory,
@@ -87,7 +91,7 @@ function withComputed(profile: {
 }
 
 // GET /api/profile
-router.get("/", async (req: AuthRequest, res) => {
+router.get("/", async (req: AuthRequest, res, next) => {
     try {
         const profile = await prisma.profile.findUnique({
             where: { userId: req.user!.userId },
@@ -100,22 +104,24 @@ router.get("/", async (req: AuthRequest, res) => {
             onboardingComplete: isOnboardingComplete(profile),
             ...computed,
         });
-    } catch (err) {
-        console.error(err);
-        return res.status(500).json({ error: "Failed to load profile" });
+    } catch (error) {
+        return forwardApiError(next, error, "Failed to load profile");
     }
 });
 
 // PUT /api/profile
-router.put("/", async (req: AuthRequest, res) => {
+router.put("/", async (req: AuthRequest, res, next) => {
     try {
         const parsed = upsertSchema.safeParse(req.body);
 
         if (!parsed.success) {
-            return res.status(400).json({
-                error: "Invalid profile fields",
-                details: parsed.error.flatten(),
-            });
+            return raiseApiError(
+                next,
+                400,
+                "Invalid profile fields",
+                "VALIDATION_ERROR",
+                parsed.error.flatten()
+            );
         }
 
         const data = parsed.data;
@@ -137,21 +143,23 @@ router.put("/", async (req: AuthRequest, res) => {
             onboardingComplete: isOnboardingComplete(profile),
             ...computed,
         });
-    } catch (err) {
-        console.error(err);
-        return res.status(500).json({ error: "Failed to save profile" });
+    } catch (error) {
+        return forwardApiError(next, error, "Failed to save profile");
     }
 });
 
 // POST /api/profile/preview
-router.post("/preview", async (req: AuthRequest, res) => {
+router.post("/preview", async (req: AuthRequest, res, next) => {
     try {
         const parsed = previewSchema.safeParse(req.body);
 
         if (!parsed.success) {
-            return res.status(400).json({
-                error: "Invalid preview fields",
-            });
+            return raiseApiError(
+                next,
+                400,
+                "Invalid preview fields",
+                "VALIDATION_ERROR"
+            );
         }
 
         const preview = buildNutritionPreview({
@@ -161,11 +169,8 @@ router.post("/preview", async (req: AuthRequest, res) => {
         });
 
         return res.json(preview);
-    } catch (err) {
-        console.error(err);
-        return res.status(500).json({
-            error: "Failed to preview estimates",
-        });
+    } catch (error) {
+        return forwardApiError(next, error, "Failed to preview estimates");
     }
 });
 

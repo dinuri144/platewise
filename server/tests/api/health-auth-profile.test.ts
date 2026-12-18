@@ -18,23 +18,26 @@ describe("health endpoint", () => {
         });
     });
 
-    it("returns a database failure response when Prisma rejects", async () => {
+    it("returns a sanitized database failure response when Prisma rejects", async () => {
         prismaMock.user.count.mockRejectedValue(
-            Object.assign(new Error("database unavailable"), {
+            Object.assign(new Error("postgres://user:secret@db.internal/app"), {
                 code: "P1001",
-                meta: { target: "test-db" },
+                meta: { target: "test-db", connectionString: "sensitive-url" },
             })
         );
 
         const response = await request(app).get("/api/health");
 
-        expect(response.status).toBe(500);
+        expect(response.status).toBe(503);
         expect(response.body).toMatchObject({
             ok: false,
             db: "error",
-            message: "database unavailable",
-            code: "P1001",
+            message: "Database unavailable",
+            error: "Database temporarily unavailable.",
+            code: "SERVICE_UNAVAILABLE",
         });
+        expect(JSON.stringify(response.body)).not.toContain("sensitive-url");
+        expect(JSON.stringify(response.body)).not.toContain("db.internal");
     });
 });
 
@@ -166,7 +169,10 @@ describe("authentication routes", () => {
                 .set("Authorization", token);
 
             expect(response.status).toBe(500);
-            expect(response.body.error).toBe("JWT_SECRET not configured");
+            expect(response.body).toMatchObject({
+                error: "Authentication is not configured.",
+                code: "INTERNAL_SERVER_ERROR",
+            });
         } finally {
             process.env.JWT_SECRET = configuredSecret;
         }

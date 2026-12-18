@@ -1,5 +1,6 @@
 
 import { GoogleGenAI } from "@google/genai";
+import { logger } from "../lib/logger.js";
 
 /* ----------------------------------
    Input Data Interface
@@ -74,8 +75,9 @@ async function generateWithRetry(
         let timeoutId: ReturnType<typeof setTimeout> | undefined;
 
         try {
-            console.log(
-                `Gemini API request: Attempt ${attempt}/${maxAttempts}`
+            logger.info(
+                { event: "gemini.request.attempt", attempt, maxAttempts },
+                "Calling Gemini"
             );
 
             const response = await Promise.race([
@@ -96,7 +98,10 @@ async function generateWithRetry(
                 }),
             ]);
 
-            console.log("Gemini AI response received successfully.");
+            logger.debug(
+                { event: "gemini.request.succeeded", attempt },
+                "Gemini request succeeded"
+            );
 
             return response;
 
@@ -105,16 +110,24 @@ async function generateWithRetry(
 
             // Handle timeout
             if (error?.message === "GEMINI_REQUEST_TIMEOUT") {
-                console.error("Gemini API request timed out.");
+                logger.warn(
+                    { event: "gemini.request.timeout", attempt },
+                    "Gemini request timed out"
+                );
 
                 throw new Error(
                     "Gemini took too long to respond. Please try again."
                 );
             }
 
-            console.error(
-                `Gemini API attempt ${attempt} failed:`,
-                status || error?.message
+            const statusCode = Number(status);
+            logger.warn(
+                {
+                    event: "gemini.request.failed",
+                    attempt,
+                    statusCode: Number.isFinite(statusCode) ? statusCode : undefined,
+                },
+                "Gemini request attempt failed"
             );
 
             // Retry only temporary service-unavailable errors
@@ -124,8 +137,13 @@ async function generateWithRetry(
 
             const waitTime = attempt * 5000;
 
-            console.log(
-                `Gemini is temporarily unavailable. Retrying in ${waitTime / 1000} seconds...`
+            logger.info(
+                {
+                    event: "gemini.request.retry",
+                    attempt,
+                    delayMs: waitTime,
+                },
+                "Retrying Gemini request"
             );
 
             await delay(waitTime);
@@ -243,7 +261,10 @@ Make sure the response is valid JSON.
     try {
         parsed = JSON.parse(responseText);
     } catch {
-        console.error("Gemini returned invalid JSON:", responseText);
+        logger.warn(
+            { event: "gemini.response.invalid_json" },
+            "Gemini returned invalid JSON"
+        );
 
         throw new Error("Gemini returned an invalid JSON response.");
     }

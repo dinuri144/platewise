@@ -3,6 +3,10 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth, AuthRequest } from "../middleware/auth.js";
+import {
+    forwardApiError,
+    raiseApiError,
+} from "../middleware/errorHandler.js";
 
 const router = Router();
 
@@ -147,7 +151,7 @@ function convertToBase(quantity: number, unit: string) {
 // GET - Get all shopping items
 // --------------------------------------------------
 
-router.get("/", async (req: AuthRequest, res) => {
+router.get("/", async (req: AuthRequest, res, next) => {
     try {
         const userId = req.user!.userId;
 
@@ -161,11 +165,7 @@ router.get("/", async (req: AuthRequest, res) => {
 
         res.json(items);
     } catch (error) {
-        console.error("Get shopping list error:", error);
-
-        res.status(500).json({
-            error: "Failed to fetch shopping list",
-        });
+        return forwardApiError(next, error, "Failed to fetch shopping list");
     }
 });
 
@@ -174,7 +174,7 @@ router.get("/", async (req: AuthRequest, res) => {
 // --------------------------------------------------
 
 
-router.post("/", async (req: AuthRequest, res) => {
+router.post("/", async (req: AuthRequest, res, next) => {
     try {
         const userId = req.user!.userId;
 
@@ -296,18 +296,11 @@ router.post("/", async (req: AuthRequest, res) => {
         });
 
     } catch (error) {
-        console.error("Add shopping item error:", error);
-
         if (error instanceof z.ZodError) {
-            return res.status(400).json({
-                error: "Invalid shopping item details",
-                details: error.issues,
-            });
+            return next(error);
         }
 
-        res.status(500).json({
-            error: "Failed to add shopping item",
-        });
+        return forwardApiError(next, error, "Failed to add shopping item");
     }
 });
 
@@ -316,7 +309,7 @@ router.post("/", async (req: AuthRequest, res) => {
 // PUT - Update a shopping item
 // --------------------------------------------------
 
-router.put("/:id", async (req: AuthRequest, res) => {
+router.put("/:id", async (req: AuthRequest, res, next) => {
     try {
         const userId = req.user!.userId;
         const { id } = req.params;
@@ -340,9 +333,7 @@ router.put("/:id", async (req: AuthRequest, res) => {
         });
 
         if (!existingItem) {
-            return res.status(404).json({
-                error: "Shopping item not found",
-            });
+            return raiseApiError(next, 404, "Shopping item not found", "NOT_FOUND");
         }
 
         const item = await (prisma as any).shoppingItem.update({
@@ -352,18 +343,11 @@ router.put("/:id", async (req: AuthRequest, res) => {
 
         res.json(item);
     } catch (error) {
-        console.error("Update shopping item error:", error);
-
         if (error instanceof z.ZodError) {
-            return res.status(400).json({
-                error: "Invalid shopping item details",
-                details: error.issues,
-            });
+            return next(error);
         }
 
-        res.status(500).json({
-            error: "Failed to update shopping item",
-        });
+        return forwardApiError(next, error, "Failed to update shopping item");
     }
 });
 
@@ -371,7 +355,7 @@ router.put("/:id", async (req: AuthRequest, res) => {
 // DELETE - Delete a shopping item
 // --------------------------------------------------
 
-router.delete("/:id", async (req: AuthRequest, res) => {
+router.delete("/:id", async (req: AuthRequest, res, next) => {
     try {
         const userId = req.user!.userId;
         const { id } = req.params;
@@ -381,9 +365,7 @@ router.delete("/:id", async (req: AuthRequest, res) => {
         });
 
         if (!existingItem) {
-            return res.status(404).json({
-                error: "Shopping item not found",
-            });
+            return raiseApiError(next, 404, "Shopping item not found", "NOT_FOUND");
         }
 
         await (prisma as any).shoppingItem.delete({
@@ -394,11 +376,7 @@ router.delete("/:id", async (req: AuthRequest, res) => {
             message: "Shopping item deleted successfully",
         });
     } catch (error) {
-        console.error("Delete shopping item error:", error);
-
-        res.status(500).json({
-            error: "Failed to delete shopping item",
-        });
+        return forwardApiError(next, error, "Failed to delete shopping item");
     }
 });
 
@@ -406,7 +384,7 @@ router.delete("/:id", async (req: AuthRequest, res) => {
 // POST - Generate shopping list from selected recipes
 // --------------------------------------------------
 
-router.post("/generate", async (req: AuthRequest, res) => {
+router.post("/generate", async (req: AuthRequest, res, next) => {
     try {
         const userId = req.user!.userId;
 
@@ -432,9 +410,7 @@ router.post("/generate", async (req: AuthRequest, res) => {
         });
 
         if (recipes.length === 0) {
-            return res.status(404).json({
-                error: "No valid recipes found",
-            });
+            return raiseApiError(next, 404, "No valid recipes found", "NOT_FOUND");
         }
 
         // 2. Get user's pantry items.
@@ -613,18 +589,11 @@ router.post("/generate", async (req: AuthRequest, res) => {
             skippedItems,
         });
     } catch (error) {
-        console.error("Generate shopping list error:", error);
-
         if (error instanceof z.ZodError) {
-            return res.status(400).json({
-                error: "Invalid recipe selection",
-                details: error.issues,
-            });
+            return next(error);
         }
 
-        res.status(500).json({
-            error: "Failed to generate shopping list",
-        });
+        return forwardApiError(next, error, "Failed to generate shopping list");
     }
 });
 

@@ -3,6 +3,10 @@ import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth, AuthRequest } from "../middleware/auth.js";
 import { calculateFoodNutrition, searchFoods } from "../services/foodService.js";
+import {
+    forwardApiError,
+    raiseApiError,
+} from "../middleware/errorHandler.js";
 
 const router = Router();
 
@@ -111,7 +115,7 @@ async function findAccessibleFood(foodId: string, userId: string) {
    Search system foods + user's custom foods
 ========================================================= */
 
-router.get("/", async (req: AuthRequest, res) => {
+router.get("/", async (req: AuthRequest, res, next) => {
     try {
         const userId = req.user!.userId;
 
@@ -124,11 +128,7 @@ router.get("/", async (req: AuthRequest, res) => {
 
         return res.json(foods);
     } catch (error) {
-        console.error("GET /api/food error:", error);
-
-        return res.status(500).json({
-            error: "Failed to load foods",
-        });
+        return forwardApiError(next, error, "Failed to load foods");
     }
 });
 
@@ -137,15 +137,18 @@ router.get("/", async (req: AuthRequest, res) => {
    Create a custom food
 ========================================================= */
 
-router.post("/", async (req: AuthRequest, res) => {
+router.post("/", async (req: AuthRequest, res, next) => {
     try {
         const parsed = createFoodSchema.safeParse(req.body);
 
         if (!parsed.success) {
-            return res.status(400).json({
-                error: "Invalid food information",
-                details: parsed.error.flatten(),
-            });
+            return raiseApiError(
+                next,
+                400,
+                "Invalid food information",
+                "VALIDATION_ERROR",
+                parsed.error.flatten()
+            );
         }
 
         const userId = req.user!.userId;
@@ -167,11 +170,7 @@ router.post("/", async (req: AuthRequest, res) => {
 
         return res.status(201).json(food);
     } catch (error) {
-        console.error("POST /api/food error:", error);
-
-        return res.status(500).json({
-            error: "Failed to create custom food",
-        });
+        return forwardApiError(next, error, "Failed to create custom food");
     }
 });
 
@@ -180,15 +179,18 @@ router.post("/", async (req: AuthRequest, res) => {
    Calculate nutrition for a specific gram amount
 ========================================================= */
 
-router.post("/calculate", async (req: AuthRequest, res) => {
+router.post("/calculate", async (req: AuthRequest, res, next) => {
     try {
         const parsed = calculateFoodSchema.safeParse(req.body);
 
         if (!parsed.success) {
-            return res.status(400).json({
-                error: "Invalid calculation data",
-                details: parsed.error.flatten(),
-            });
+            return raiseApiError(
+                next,
+                400,
+                "Invalid calculation data",
+                "VALIDATION_ERROR",
+                parsed.error.flatten()
+            );
         }
 
         const userId = req.user!.userId;
@@ -199,9 +201,7 @@ router.post("/calculate", async (req: AuthRequest, res) => {
         );
 
         if (!food) {
-            return res.status(404).json({
-                error: "Food not found",
-            });
+            return raiseApiError(next, 404, "Food not found", "NOT_FOUND");
         }
 
         const nutrition = calculateFoodNutrition(
@@ -214,11 +214,7 @@ router.post("/calculate", async (req: AuthRequest, res) => {
             nutrition,
         });
     } catch (error) {
-        console.error("POST /api/food/calculate error:", error);
-
-        return res.status(500).json({
-            error: "Failed to calculate nutrition",
-        });
+        return forwardApiError(next, error, "Failed to calculate nutrition");
     }
 });
 
@@ -227,15 +223,18 @@ router.post("/calculate", async (req: AuthRequest, res) => {
    Add food to breakfast/lunch/dinner/snack
 ========================================================= */
 
-router.post("/log", async (req: AuthRequest, res) => {
+router.post("/log", async (req: AuthRequest, res, next) => {
     try {
         const parsed = addFoodLogSchema.safeParse(req.body);
 
         if (!parsed.success) {
-            return res.status(400).json({
-                error: "Invalid food log data",
-                details: parsed.error.flatten(),
-            });
+            return raiseApiError(
+                next,
+                400,
+                "Invalid food log data",
+                "VALIDATION_ERROR",
+                parsed.error.flatten()
+            );
         }
 
         const userId = req.user!.userId;
@@ -247,9 +246,12 @@ router.post("/log", async (req: AuthRequest, res) => {
         const date = parseDateOnly(parsed.data.date);
 
         if (!date) {
-            return res.status(400).json({
-                error: "Invalid date. Use YYYY-MM-DD format.",
-            });
+            return raiseApiError(
+                next,
+                400,
+                "Invalid date. Use YYYY-MM-DD format.",
+                "VALIDATION_ERROR"
+            );
         }
 
         /* -----------------------------------------------
@@ -262,9 +264,7 @@ router.post("/log", async (req: AuthRequest, res) => {
         );
 
         if (!food) {
-            return res.status(404).json({
-                error: "Food not found",
-            });
+            return raiseApiError(next, 404, "Food not found", "NOT_FOUND");
         }
 
         /* -----------------------------------------------
@@ -335,11 +335,7 @@ router.post("/log", async (req: AuthRequest, res) => {
 
         return res.status(201).json(foodLog);
     } catch (error) {
-        console.error("POST /api/food/log error:", error);
-
-        return res.status(500).json({
-            error: "Failed to log food",
-        });
+        return forwardApiError(next, error, "Failed to log food");
     }
 });
 
@@ -348,7 +344,7 @@ router.post("/log", async (req: AuthRequest, res) => {
    Get today's complete food log
 ========================================================= */
 
-router.get("/log/today", async (req: AuthRequest, res) => {
+router.get("/log/today", async (req: AuthRequest, res, next) => {
     try {
         const userId = req.user!.userId;
 
@@ -431,11 +427,7 @@ router.get("/log/today", async (req: AuthRequest, res) => {
             },
         });
     } catch (error) {
-        console.error("GET /api/food/log/today error:", error);
-
-        return res.status(500).json({
-            error: "Failed to load today's food log",
-        });
+        return forwardApiError(next, error, "Failed to load today's food log");
     }
 });
 
@@ -444,7 +436,7 @@ router.get("/log/today", async (req: AuthRequest, res) => {
    Get food logs for a selected date
 ========================================================= */
 
-router.get("/log", async (req: AuthRequest, res) => {
+router.get("/log", async (req: AuthRequest, res, next) => {
     try {
         const userId = req.user!.userId;
 
@@ -456,9 +448,12 @@ router.get("/log", async (req: AuthRequest, res) => {
         const date = parseDateOnly(dateString);
 
         if (!date) {
-            return res.status(400).json({
-                error: "Invalid date. Use YYYY-MM-DD format.",
-            });
+            return raiseApiError(
+                next,
+                400,
+                "Invalid date. Use YYYY-MM-DD format.",
+                "VALIDATION_ERROR"
+            );
         }
 
         const { start, end } = getDayRange(date);
@@ -504,11 +499,7 @@ router.get("/log", async (req: AuthRequest, res) => {
             },
         });
     } catch (error) {
-        console.error("GET /api/food/log error:", error);
-
-        return res.status(500).json({
-            error: "Failed to load food log",
-        });
+        return forwardApiError(next, error, "Failed to load food log");
     }
 });
 
@@ -519,15 +510,18 @@ router.get("/log", async (req: AuthRequest, res) => {
 
 router.delete(
     "/log/item/:itemId",
-    async (req: AuthRequest, res) => {
+    async (req: AuthRequest, res, next) => {
         try {
             const userId = req.user!.userId;
             const itemId = req.params.itemId;
 
             if (typeof itemId !== "string") {
-                return res.status(400).json({
-                    error: "Invalid food log item ID",
-                });
+                return raiseApiError(
+                    next,
+                    400,
+                    "Invalid food log item ID",
+                    "VALIDATION_ERROR"
+                );
             }
 
             const item = await prisma.foodLogItem.findFirst({
@@ -543,9 +537,12 @@ router.delete(
             });
 
             if (!item) {
-                return res.status(404).json({
-                    error: "Food log item not found",
-                });
+                return raiseApiError(
+                    next,
+                    404,
+                    "Food log item not found",
+                    "NOT_FOUND"
+                );
             }
 
             await prisma.foodLogItem.delete({
@@ -578,14 +575,7 @@ router.delete(
                 message: "Food item removed successfully",
             });
         } catch (error) {
-            console.error(
-                "DELETE /api/food/log/item/:itemId error:",
-                error
-            );
-
-            return res.status(500).json({
-                error: "Failed to remove food item",
-            });
+            return forwardApiError(next, error, "Failed to remove food item");
         }
     }
 );

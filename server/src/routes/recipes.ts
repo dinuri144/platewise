@@ -2,6 +2,10 @@
 import { Router } from "express";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth, AuthRequest } from "../middleware/auth.js";
+import {
+    forwardApiError,
+    raiseApiError,
+} from "../middleware/errorHandler.js";
 
 const router = Router();
 
@@ -21,16 +25,19 @@ function ingredientMatches(first: string, second: string) {
 
 // GET /api/recipes/recommendations
 // Personalized recipes based on profile, allergies and pantry items.
-router.get("/recommendations", async (req: AuthRequest, res) => {
+router.get("/recommendations", async (req: AuthRequest, res, next) => {
     try {
         const userId =
             (req as any).user?.userId ??
             (req as any).user?.id;
 
         if (!userId) {
-            return res.status(401).json({
-                error: "User authentication information not found",
-            });
+            return raiseApiError(
+                next,
+                401,
+                "User authentication information not found",
+                "UNAUTHORIZED"
+            );
         }
 
         // 1. Get user's profile
@@ -39,9 +46,7 @@ router.get("/recommendations", async (req: AuthRequest, res) => {
         });
 
         if (!profile) {
-            return res.status(404).json({
-                error: "User profile not found",
-            });
+            return raiseApiError(next, 404, "User profile not found", "NOT_FOUND");
         }
 
         // 2. Get user's pantry items
@@ -251,17 +256,17 @@ router.get("/recommendations", async (req: AuthRequest, res) => {
             },
         });
     } catch (error) {
-        console.error("RECIPE RECOMMENDATIONS ERROR:", error);
-
-        return res.status(500).json({
-            error: "Failed to generate recipe recommendations",
-        });
+        return forwardApiError(
+            next,
+            error,
+            "Failed to generate recipe recommendations"
+        );
     }
 });
 
 // GET /api/recipes
 // Optional filters: ?mealType=BREAKFAST and ?search=rice
-router.get("/", async (req: AuthRequest, res) => {
+router.get("/", async (req: AuthRequest, res, next) => {
     try {
         const validMealTypes = [
             "BREAKFAST",
@@ -286,9 +291,7 @@ router.get("/", async (req: AuthRequest, res) => {
                 mealType as (typeof validMealTypes)[number]
             )
         ) {
-            return res.status(400).json({
-                error: "Invalid meal type",
-            });
+            return raiseApiError(next, 400, "Invalid meal type", "VALIDATION_ERROR");
         }
 
         const recipes = await (prisma as any).recipe.findMany({
@@ -322,11 +325,7 @@ router.get("/", async (req: AuthRequest, res) => {
             recipes,
         });
     } catch (error) {
-        console.error("GET RECIPES ERROR:", error);
-
-        return res.status(500).json({
-            error: "Failed to load recipes",
-        });
+        return forwardApiError(next, error, "Failed to load recipes");
     }
 });
 

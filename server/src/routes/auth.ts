@@ -5,6 +5,10 @@ import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth, AuthRequest } from "../middleware/auth.js";
 import { isOnboardingComplete } from "../lib/onboarding.js";
+import {
+    forwardApiError,
+    raiseApiError,
+} from "../middleware/errorHandler.js";
 
 const router = Router();
 
@@ -26,17 +30,27 @@ function signToken(userId: string, email: string) {
 }
 
 // POST /api/auth/register
-router.post("/register", async (req, res) => {
+router.post("/register", async (req, res, next) => {
     try {
         const parsed = registerSchema.safeParse(req.body);
         if (!parsed.success) {
-            return res.status(400).json({ error: "Invalid email or password (min 6 chars)" });
+            return raiseApiError(
+                next,
+                400,
+                "Invalid email or password (min 6 chars)",
+                "VALIDATION_ERROR"
+            );
         }
 
         const { email, password } = parsed.data;
         const existing = await prisma.user.findUnique({ where: { email } });
         if (existing) {
-            return res.status(409).json({ error: "Email already registered" });
+            return raiseApiError(
+                next,
+                409,
+                "Email already registered",
+                "CONFLICT"
+            );
         }
 
         const passwordHash = await bcrypt.hash(password, 10);
@@ -53,29 +67,28 @@ router.post("/register", async (req, res) => {
             onboardingComplete: false,
             token,
         });
-    } catch (err) {
-        console.error(err);
-        return res.status(500).json({ error: "Registration failed" });
+    } catch (error) {
+        return forwardApiError(next, error, "Registration failed");
     }
 });
 
 // POST /api/auth/login
-router.post("/login", async (req, res) => {
+router.post("/login", async (req, res, next) => {
     try {
         const parsed = loginSchema.safeParse(req.body);
         if (!parsed.success) {
-            return res.status(400).json({ error: "Invalid email or password" });
+            return raiseApiError(next, 400, "Invalid email or password", "VALIDATION_ERROR");
         }
 
         const { email, password } = parsed.data;
         const user = await prisma.user.findUnique({ where: { email } });
         if (!user) {
-            return res.status(400).json({ error: "Invalid email or password" });
+            return raiseApiError(next, 400, "Invalid email or password", "VALIDATION_ERROR");
         }
 
         const ok = await bcrypt.compare(password, user.passwordHash);
         if (!ok) {
-            return res.status(400).json({ error: "Invalid email or password" });
+            return raiseApiError(next, 400, "Invalid email or password", "VALIDATION_ERROR");
         }
 
         const profile = await prisma.profile.findUnique({
@@ -90,14 +103,13 @@ router.post("/login", async (req, res) => {
             onboardingComplete: isOnboardingComplete(profile),
             token,
         });
-    } catch (err) {
-        console.error(err);
-        return res.status(500).json({ error: "Login failed" });
+    } catch (error) {
+        return forwardApiError(next, error, "Login failed");
     }
 });
 
 // GET /api/auth/me (protected route)
-router.get("/me", requireAuth, async (req: AuthRequest, res) => {
+router.get("/me", requireAuth, async (req: AuthRequest, res, next) => {
     try {
         const user = await prisma.user.findUnique({
             where: { id: req.user!.userId },
@@ -105,7 +117,7 @@ router.get("/me", requireAuth, async (req: AuthRequest, res) => {
         });
 
         if (!user) {
-            return res.status(404).json({ error: "User not found" });
+            return raiseApiError(next, 404, "User not found", "NOT_FOUND");
         }
 
         const { profile, ...userFields } = user;
@@ -114,9 +126,8 @@ router.get("/me", requireAuth, async (req: AuthRequest, res) => {
             profile,
             onboardingComplete: isOnboardingComplete(profile),
         });
-    } catch (err) {
-        console.error(err);
-        return res.status(500).json({ error: "Failed to load user" });
+    } catch (error) {
+        return forwardApiError(next, error, "Failed to load user");
     }
 });
 
