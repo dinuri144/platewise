@@ -7,7 +7,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 COPY package.json package-lock.json ./
-RUN --mount=type=cache,target=/root/.npm npm ci --fetch-retries=5 --fetch-timeout=120000
+RUN --mount=type=cache,id=npm-cache,target=/root/.npm npm ci --fetch-retries=5 --fetch-timeout=120000
 
 COPY prisma ./prisma
 COPY prisma.config.ts tsconfig.json ./
@@ -21,7 +21,7 @@ FROM node:22-bookworm-slim AS production-dependencies
 WORKDIR /app
 
 COPY package.json package-lock.json ./
-RUN --mount=type=cache,target=/root/.npm npm ci --omit=dev --fetch-retries=5 --fetch-timeout=120000
+RUN --mount=type=cache,id=npm-cache,target=/root/.npm npm ci --omit=dev --fetch-retries=5 --fetch-timeout=120000
 
 FROM node:22-bookworm-slim AS runtime
 
