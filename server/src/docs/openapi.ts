@@ -637,7 +637,7 @@ export const openApiSpec = {
                     dietaryPreferences: {
                         type: "array",
                         maxItems: 10,
-                        items: { type: "string", enum: ["vegetarian", "vegan", "gluten-free", "dairy-free", "pescatarian"] },
+                        items: { type: "string", enum: ["vegetarian", "vegan", "gluten-free", "dairy-free", "pescatarian", "halal"] },
                     },
                 },
                 additionalProperties: false,

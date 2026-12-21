@@ -24,7 +24,8 @@ type DietaryPreference =
     | "vegan"
     | "gluten-free"
     | "dairy-free"
-    | "pescatarian";
+    | "pescatarian"
+    | "halal";
 
 interface ProfileData {
     age: number | null;
@@ -85,6 +86,7 @@ const preferenceOptions: {
         { value: "gluten-free", label: "Gluten-free" },
         { value: "dairy-free", label: "Dairy-free" },
         { value: "pescatarian", label: "Pescatarian" },
+        { value: "halal", label: "Halal" },
     ];
 
 function toNumberOrNull(value: string): number | null {

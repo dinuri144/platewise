@@ -288,15 +288,49 @@ describe("profile routes", () => {
         const invalidPreferences = await request(app)
             .put("/api/profile")
             .set(authHeaders())
-            .send({ dietaryPreferences: ["not-a-preference"] });
+            .send({ dietaryPreferences: ["Vegetarian"] });
         const invalidAllergy = await request(app)
             .put("/api/profile")
             .set(authHeaders())
             .send({ allergies: ["   "] });
 
         expect(invalidPreferences.status).toBe(400);
+        expect(invalidPreferences.body.details.fieldErrors.dietaryPreferences)
+            .toEqual(
+                expect.arrayContaining([
+                    expect.stringContaining("vegetarian"),
+                ])
+            );
         expect(invalidAllergy.status).toBe(400);
         expect(prismaMock.profile.upsert).not.toHaveBeenCalled();
+    });
+
+    it("accepts onboarding dietary preferences in their canonical form", async () => {
+        const dietaryPreferences = [
+            "vegetarian",
+            "vegan",
+            "pescatarian",
+            "gluten-free",
+            "dairy-free",
+            "halal",
+        ];
+        prismaMock.profile.upsert.mockResolvedValue({
+            ...profile,
+            dietaryPreferences,
+        });
+
+        const response = await request(app)
+            .put("/api/profile")
+            .set(authHeaders())
+            .send({ dietaryPreferences });
+
+        expect(response.status).toBe(200);
+        expect(prismaMock.profile.upsert).toHaveBeenCalledWith(
+            expect.objectContaining({
+                create: expect.objectContaining({ dietaryPreferences }),
+                update: { dietaryPreferences },
+            })
+        );
     });
 
     it("validates nutrition previews and computes estimates", async () => {

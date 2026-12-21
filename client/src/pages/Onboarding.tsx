@@ -72,13 +72,21 @@ const commonAllergies = [
     "Shellfish",
 ];
 
-const dietaryOptions = [
-    "Vegetarian",
-    "Vegan",
-    "Pescatarian",
-    "Gluten-free",
-    "Dairy-free",
-    "Halal",
+type DietaryPreference =
+    | "vegetarian"
+    | "vegan"
+    | "pescatarian"
+    | "gluten-free"
+    | "dairy-free"
+    | "halal";
+
+const dietaryOptions: { value: DietaryPreference; label: string }[] = [
+    { value: "vegetarian", label: "Vegetarian" },
+    { value: "vegan", label: "Vegan" },
+    { value: "pescatarian", label: "Pescatarian" },
+    { value: "gluten-free", label: "Gluten-free" },
+    { value: "dairy-free", label: "Dairy-free" },
+    { value: "halal", label: "Halal" },
 ];
 
 export default function Onboarding() {
@@ -108,7 +116,7 @@ export default function Onboarding() {
 
     // Food preferences
     const [allergies, setAllergies] = useState<string[]>([]);
-    const [dietaryPreferences, setDietaryPreferences] = useState<string[]>([]);
+    const [dietaryPreferences, setDietaryPreferences] = useState<DietaryPreference[]>([]);
     const [customAllergy, setCustomAllergy] = useState("");
 
     const selectedActivity = activityLevels.find(
@@ -157,7 +165,7 @@ export default function Onboarding() {
         );
     };
 
-    const toggleDietaryPreference = (value: string) => {
+    const toggleDietaryPreference = (value: DietaryPreference) => {
         setDietaryPreferences((previous) =>
             previous.includes(value)
                 ? previous.filter((item) => item !== value)
@@ -223,6 +231,11 @@ export default function Onboarding() {
 
         if (!Number.isFinite(ageValue) || ageValue < 13 || ageValue > 120) {
             setError("Please enter a valid age between 13 and 120.");
+            return false;
+        }
+
+        if (!Number.isInteger(ageValue)) {
+            setError("Please enter your age as a whole number.");
             return false;
         }
 
@@ -300,8 +313,9 @@ export default function Onboarding() {
                 if (
                     !calorieTarget ||
                     !Number.isFinite(calories) ||
+                    !Number.isInteger(calories) ||
                     calories < 800 ||
-                    calories > 10000
+                    calories > 8000
                 ) {
                     setError("Please enter a valid daily calorie target.");
                     return;
@@ -310,8 +324,9 @@ export default function Onboarding() {
                 if (
                     !proteinTarget ||
                     !Number.isFinite(protein) ||
+                    !Number.isInteger(protein) ||
                     protein < 20 ||
-                    protein > 500
+                    protein > 400
                 ) {
                     setError("Please enter a valid daily protein target.");
                     return;
@@ -319,7 +334,9 @@ export default function Onboarding() {
 
                 if (
                     budget !== null &&
-                    (!Number.isFinite(budget) || budget < 0)
+                    (!Number.isFinite(budget) ||
+                        !Number.isInteger(budget) ||
+                        budget < 0)
                 ) {
                     setError("Please enter a valid weekly food budget.");
                     return;
@@ -629,6 +646,7 @@ function StepOne({
                     placeholder="25"
                     min={13}
                     max={120}
+                    step={1}
                 />
 
                 <MeasurementInput
@@ -976,7 +994,8 @@ function StepFour({
                     onChange={setCalorieTarget}
                     unit="kcal"
                     min={800}
-                    max={10000}
+                    max={8000}
+                    step={1}
                 />
 
                 <TargetInput
@@ -987,7 +1006,8 @@ function StepFour({
                     onChange={setProteinTarget}
                     unit="g"
                     min={20}
-                    max={500}
+                    max={400}
+                    step={1}
                 />
             </div>
 
@@ -1000,6 +1020,7 @@ function StepFour({
                     onChange={setWeeklyBudget}
                     unit="Rs"
                     min={0}
+                    step={1}
                     placeholder="e.g. 8000"
                 />
             </div>
@@ -1037,8 +1058,8 @@ function StepFive({
     customAllergy: string;
     setCustomAllergy: (value: string) => void;
     addCustomAllergy: () => void;
-    dietaryPreferences: string[];
-    toggleDietaryPreference: (value: string) => void;
+    dietaryPreferences: DietaryPreference[];
+    toggleDietaryPreference: (value: DietaryPreference) => void;
 }) {
     return (
         <div>
@@ -1139,15 +1160,15 @@ function StepFive({
 
                 <div className="flex flex-wrap gap-2">
                     {dietaryOptions.map((preference) => {
-                        const selected = dietaryPreferences.includes(preference);
+                        const selected = dietaryPreferences.includes(preference.value);
 
                         return (
                             <button
-                                key={preference}
+                                key={preference.value}
                                 type="button"
                                 aria-pressed={selected}
                                 onClick={() =>
-                                    toggleDietaryPreference(preference)
+                                    toggleDietaryPreference(preference.value)
                                 }
                                 className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${selected
                                     ? "border-emerald-500 bg-emerald-50 text-emerald-700"
@@ -1155,7 +1176,7 @@ function StepFive({
                                     }`}
                             >
                                 {selected ? "✓ " : "+ "}
-                                {preference}
+                                {preference.label}
                             </button>
                         );
                     })}
@@ -1273,7 +1294,13 @@ function StepSix({
                             </p>
                             <p className="mt-1 text-sm font-semibold text-slate-700">
                                 {dietaryPreferences.length > 0
-                                    ? dietaryPreferences.join(", ")
+                                    ? dietaryPreferences
+                                        .map((value) =>
+                                            dietaryOptions.find(
+                                                (option) => option.value === value
+                                            )?.label ?? value
+                                        )
+                                        .join(", ")
                                     : "No preferences selected"}
                             </p>
                         </div>
@@ -1344,6 +1371,7 @@ function MeasurementInput({
     placeholder,
     min,
     max,
+    step = "any",
 }: {
     label: string;
     unit: string;
@@ -1352,6 +1380,7 @@ function MeasurementInput({
     placeholder: string;
     min?: number;
     max?: number;
+    step?: number | "any";
 }) {
     return (
         <div>
@@ -1364,7 +1393,7 @@ function MeasurementInput({
                     type="number"
                     min={min}
                     max={max}
-                    step="any"
+                    step={step}
                     value={value}
                     onChange={(event) => onChange(event.target.value)}
                     placeholder={placeholder}
@@ -1389,6 +1418,7 @@ function TargetInput({
     min,
     max,
     placeholder,
+    step = "any",
 }: {
     icon: ReactNode;
     label: string;
@@ -1399,6 +1429,7 @@ function TargetInput({
     min?: number;
     max?: number;
     placeholder?: string;
+    step?: number | "any";
 }) {
     return (
         <div className="rounded-3xl border border-slate-200 bg-white p-6 transition hover:border-emerald-200">
@@ -1420,7 +1451,7 @@ function TargetInput({
                     type="number"
                     min={min}
                     max={max}
-                    step="any"
+                    step={step}
                     value={value}
                     onChange={(event) => onChange(event.target.value)}
                     placeholder={placeholder}

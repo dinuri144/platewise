@@ -29,6 +29,7 @@ const dietaryPreferenceEnum = z.enum([
     "gluten-free",
     "dairy-free",
     "pescatarian",
+    "halal",
 ]);
 
 // Allergy names are flexible because users may have different allergies.
