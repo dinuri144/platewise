@@ -46,6 +46,10 @@ describe("/api/recipes", () => {
             expect.objectContaining({
                 where: {
                     isActive: true,
+                    OR: [
+                        { userId: null },
+                        { userId: "user-1" },
+                    ],
                     mealType: "LUNCH",
                     name: { contains: "rice", mode: "insensitive" },
                 },
@@ -102,6 +106,20 @@ describe("/api/recipes", () => {
 
         expect(response.status).toBe(200);
         expect(response.body.count).toBe(1);
+        expect(prismaMock.profile.findUnique).toHaveBeenCalledWith({
+            where: { userId: "user-1" },
+        });
+        expect(prismaMock.recipe.findMany).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: {
+                    isActive: true,
+                    OR: [
+                        { userId: null },
+                        { userId: "user-1" },
+                    ],
+                },
+            })
+        );
         expect(response.body.recommendations[0]).toMatchObject({
             id: "recipe-1",
             matchedIngredients: ["Rice"],
@@ -139,5 +157,44 @@ describe("/api/recipes", () => {
 
         expect(response.status).toBe(200);
         expect(response.body.recommendations[0].pantryMatchPercentage).toBe(100);
+    });
+
+    it("uses calorie and goal fit when ranking recommendations", async () => {
+        prismaMock.profile.findUnique.mockResolvedValue({
+            ...profile,
+            goalType: "lose",
+            calorieTarget: 900,
+            proteinTarget: 60,
+            allergies: [],
+            dietaryPreferences: [],
+        });
+        prismaMock.pantryItem.findMany.mockResolvedValue([]);
+        prismaMock.recipe.findMany.mockResolvedValue([
+            {
+                ...suitableRecipe,
+                id: "higher-calorie",
+                name: "Higher calorie meal",
+                caloriesPerServing: 700,
+            },
+            {
+                ...suitableRecipe,
+                id: "target-calorie",
+                name: "Target calorie meal",
+                caloriesPerServing: 300,
+            },
+        ]);
+
+        const response = await request(app)
+            .get("/api/recipes/recommendations")
+            .set(authHeaders());
+
+        expect(response.status).toBe(200);
+        expect(response.body.recommendations[0].id).toBe("target-calorie");
+        expect(response.body.recommendations[0].matchScore).toBeGreaterThan(
+            response.body.recommendations[1].matchScore
+        );
+        expect(response.body.recommendations[0].matchReasons).toContain(
+            "Considered your lose goal"
+        );
     });
 });

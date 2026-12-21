@@ -163,10 +163,14 @@ export default function Recipes() {
                     "/api/recipes/recommendations"
                 );
 
-                if (!cancelled) {
-                    setRecommendations(
-                        response.recommendations ?? []
+                if (!Array.isArray(response.recommendations)) {
+                    throw new Error(
+                        "The recommendations response was invalid."
                     );
+                }
+
+                if (!cancelled) {
+                    setRecommendations(response.recommendations);
                 }
             } catch (err) {
                 if (!cancelled) {

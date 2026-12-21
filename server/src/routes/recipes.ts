@@ -27,10 +27,7 @@ function ingredientMatches(first: string, second: string) {
 // Personalized recipes based on profile, allergies and pantry items.
 router.get("/recommendations", async (req: AuthRequest, res, next) => {
     try {
-        const userId =
-            (req as any).user?.userId ??
-            (req as any).user?.id;
-
+        const userId = req.user?.userId;
         if (!userId) {
             return raiseApiError(
                 next,
@@ -41,7 +38,7 @@ router.get("/recommendations", async (req: AuthRequest, res, next) => {
         }
 
         // 1. Get user's profile
-        const profile = await (prisma as any).profile.findUnique({
+        const profile = await prisma.profile.findUnique({
             where: { userId },
         });
 
@@ -50,7 +47,7 @@ router.get("/recommendations", async (req: AuthRequest, res, next) => {
         }
 
         // 2. Get user's pantry items
-        const pantryItems = await (prisma as any).pantryItem.findMany({
+        const pantryItems = await prisma.pantryItem.findMany({
             where: { userId },
             select: {
                 name: true,
@@ -60,8 +57,11 @@ router.get("/recommendations", async (req: AuthRequest, res, next) => {
         });
 
         // 3. Get active recipes with ingredients
-        const recipes = await (prisma as any).recipe.findMany({
-            where: { isActive: true },
+        const recipes = await prisma.recipe.findMany({
+            where: {
+                isActive: true,
+                OR: [{ userId: null }, { userId }],
+            },
             include: { ingredients: true },
         });
 
@@ -268,6 +268,16 @@ router.get("/recommendations", async (req: AuthRequest, res, next) => {
 // Optional filters: ?mealType=BREAKFAST and ?search=rice
 router.get("/", async (req: AuthRequest, res, next) => {
     try {
+        const userId = req.user?.userId;
+        if (!userId) {
+            return raiseApiError(
+                next,
+                401,
+                "User authentication information not found",
+                "UNAUTHORIZED"
+            );
+        }
+
         const validMealTypes = [
             "BREAKFAST",
             "LUNCH",
@@ -294,9 +304,10 @@ router.get("/", async (req: AuthRequest, res, next) => {
             return raiseApiError(next, 400, "Invalid meal type", "VALIDATION_ERROR");
         }
 
-        const recipes = await (prisma as any).recipe.findMany({
+        const recipes = await prisma.recipe.findMany({
             where: {
                 isActive: true,
+                OR: [{ userId: null }, { userId }],
                 ...(mealType
                     ? {
                         mealType:

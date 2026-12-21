@@ -12,6 +12,8 @@
     "test:typecheck": "tsc --noEmit -p tsconfig.test.json",
     "dev": "tsx watch src/index.ts",
     "build": "tsc -p tsconfig.json",
+    "seed:recipes:check": "tsx src/scripts/seedRecipes.ts --check",
+    "seed:recipes": "tsx src/scripts/seedRecipes.ts",
     "start": "node dist/index.js",
     "seed": "tsx prisma/seed.ts"
   },
